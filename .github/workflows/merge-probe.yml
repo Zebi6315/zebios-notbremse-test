@@ -1,0 +1,39 @@
+# Plattform-Probe: verhält sich ein zentraler Merge-Lauf wie erwartet?
+# Auftrag aus der Datei lauf.txt des Zweigs lauf/** oder per workflow_dispatch: PR SHA VORHER NACHHER
+name: Merge-Probe
+run-name: Merge-Probe ${{ inputs.name || github.ref_name }}
+on:
+  push:
+    branches: ['lauf/**']
+  workflow_dispatch:
+    inputs:
+      name: { required: true, type: string }
+      auftrag: { required: true, type: string }
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: merge-main
+  cancel-in-progress: false
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          EINGABE: ${{ inputs.auftrag }}
+        run: |
+          read -r PR SHA VORHER NACHHER <<<"${EINGABE:-$(cat lauf.txt)}"
+          [[ "$PR" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$VORHER" =~ ^[0-9]{1,3}$ && "$NACHHER" =~ ^[0-9]{1,3}$ ]] || { echo "Auftrag ungueltig"; exit 64; }
+          echo "START $(date -u +%T) PR=$PR SHA=$SHA"
+          sleep "$VORHER"
+          echo "PUT $(date -u +%T)"
+          set +e
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f sha="$SHA" -f merge_method=squash; rc=$?
+          echo "PUT_ENDE $(date -u +%T) rc=$rc"
+          sleep "$NACHHER"
+          echo "ENDE $(date -u +%T)"
+          exit $rc
