@@ -34,6 +34,7 @@ jobs:
           set +e
           gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f sha="$SHA" -f merge_method=squash; rc=$?
           echo "PUT_ENDE $(date -u +%T) rc=$rc"
+          for i in 1 2 3; do echo "LESEN $(date -u +%T.%N) $(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.merged,.merged_by.login,.head.sha]|@tsv')"; sleep 1; done
           sleep "$NACHHER"
           echo "ENDE $(date -u +%T)"
           exit $rc
