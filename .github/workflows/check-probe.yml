@@ -1,0 +1,10 @@
+name: Check-Probe
+on: { push: { branches: ['checkprobe/**'] } }
+permissions: { checks: write }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api repos/$GITHUB_REPOSITORY/check-runs -f name='Freigabe-Probe' -f head_sha="$GITHUB_SHA" -f status=completed -f conclusion=success --jq '[.name,.conclusion,.app.slug]|@tsv'
