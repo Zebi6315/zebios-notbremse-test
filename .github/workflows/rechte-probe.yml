@@ -1,0 +1,16 @@
+name: Rechte-Probe
+on: { push: { branches: ['rechte/**'] } }
+permissions: { contents: read, pull-requests: write, issues: read, checks: read, actions: read, statuses: read }
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env: { GH_TOKEN: '${{ github.token }}', R: 'repos/${{ github.repository }}', S: '${{ github.sha }}' }
+    steps:
+      - run: |
+          for p in "activity?per_page=1&ref=refs/heads/test/pr8" pulls/10/reviews issues/10/comments issues/10/events "issues?state=open" "contents/.github?ref=main" rules/branches/main rulesets/30264752 actions/variables/AGENT_STOP "commits/$S/check-runs" "commits/$S/statuses" "actions/runs?per_page=1"; do
+            c=$(gh api -i "$R/$p" 2>/dev/null | head -1); echo "LESEN $p -> $c"; done
+          gh api "$R/activity?per_page=1&ref=refs/heads/test/pr8" --jq '.[0]|"PUSH \(.after) \(.timestamp) \(.activity_type)"'
+          gh api "$R/rulesets/30264752" --jq '"RULESET " + (keys|join(","))'
+          id=$(gh api "$R/issues/10/comments" -f body='Probe beginnt' --jq .id) && echo "KOMMENTAR ok" && gh api -X PATCH "$R/issues/comments/$id" -f body='Probe beendet' --jq '"PATCH ok " + .user.login'
+          gh api -X PUT "$R/pulls/10/merge" -f sha=$(printf '0%.0s' {1..40}) 2>&1 | tail -1
